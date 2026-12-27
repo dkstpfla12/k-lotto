@@ -296,10 +296,78 @@ export function prizeRows(d: Draw): PrizeRow[] {
     total: winners !== null && each !== null ? winners * each : null,
   })
   return [
-    mk(1, '6개 일치', d.first_winners, d.first_prize_each),
-    mk(2, '5개 + 보너스', d.second_winners, d.second_prize_each),
-    mk(3, '5개 일치', d.third_winners, d.third_prize_each),
-    mk(4, '4개 일치', d.fourth_winners, d.fourth_prize_each),
-    mk(5, '3개 일치', d.fifth_winners, d.fifth_prize_each),
+    mk(1, '6개 번호 일치', d.first_winners, d.first_prize_each),
+    mk(2, '5개 + 보너스 번호 일치', d.second_winners, d.second_prize_each),
+    mk(3, '5개 번호 일치', d.third_winners, d.third_prize_each),
+    mk(4, '4개 번호 일치', d.fourth_winners, d.fourth_prize_each),
+    mk(5, '3개 번호 일치', d.fifth_winners, d.fifth_prize_each),
   ]
 }
+
+// ── v2 화면용 계산 (WEB_SPEC 9.9) ───────────────────────
+export type Band = 'in' | 'wide' | 'out'
+/** 화면 표기 범위 그대로(양끝 포함) 구간을 나눈다: 108~168 · 78~198 · 그 밖 */
+export function sumBand(sum: number): Band {
+  if (sum >= BAND1.lo && sum <= BAND1.hi) return 'in'
+  return sum >= BAND2.lo && sum <= BAND2.hi ? 'wide' : 'out'
+}
+export function bandCounts(stats: DrawStats[]): Record<Band, number> {
+  const out: Record<Band, number> = { in: 0, wide: 0, out: 0 }
+  for (const s of stats) out[sumBand(s.sum)]++
+  return out
+}
+
+/** 우연 범위: 2 × √(n × p × (1 − p)), p = 6/45, 반올림 정수 */
+export function chanceRange(draws: number): number {
+  const p = 6 / 45
+  return Math.round(2 * Math.sqrt(draws * p * (1 - p)))
+}
+export const withinChance = (rows: FreqRow[], range: number) => rows.filter((r) => Math.abs(r.deviation) <= range)
+
+/** 번호대별 누적 출현 비율과 이론 비율 */
+export function bandShares(status: NumberStatus[], draws: number): { lo: number; hi: number; actual: number; theory: number }[] {
+  return [
+    [1, 10],
+    [11, 20],
+    [21, 30],
+    [31, 40],
+    [41, 45],
+  ].map(([lo, hi]) => ({
+    lo,
+    hi,
+    actual: status.filter((s) => s.number >= lo && s.number <= hi).reduce((a, s) => a + s.total_count, 0) / (draws * 6),
+    theory: (hi - lo + 1) / 45,
+  }))
+}
+
+/** 같은 기간 무작위 조합을 샀을 때의 등수별 기대 횟수 */
+const RANK_WAYS: Record<Rank, number> = { 1: 1, 2: 6, 3: 228, 4: 11115, 5: 182780 }
+export const expectedRank = (rank: Rank, draws: number) => (draws * RANK_WAYS[rank]) / 8145060
+
+/** 번호 n의 회차별 공백(마지막 출현 뒤 몇 회째인지), 최근 len회 */
+export function gapHistory(draws: Draw[], n: number, len: number): number[] {
+  let gap = 0
+  const out = draws.map((d) => (gap = d.nums.includes(n) ? 0 : gap + 1))
+  return out.slice(-len)
+}
+
+export interface NumberRecord {
+  number: number
+  total: number // 해당 회차까지의 누적 출현
+  streak: number // 해당 회차까지 이어진 연속 출현 횟수
+  rank: 'least' | 'most' | null // 해당 회차 기준 가장 적게·많이 나온 번호
+}
+/** 한 회차 당첨번호 각각의 그 회차까지의 기록 */
+export function numberRecords(draws: Draw[], drawNo: number): NumberRecord[] {
+  const past = draws.slice(0, drawNo)
+  const totals = new Array<number>(46).fill(0)
+  for (const d of past) for (const n of d.nums) totals[n]++
+  const min = Math.min(...totals.slice(1))
+  const max = Math.max(...totals.slice(1))
+  return past[past.length - 1].nums.map((n) => {
+    let streak = 0
+    while (streak < past.length && past[past.length - 1 - streak].nums.includes(n)) streak++
+    return { number: n, total: totals[n], streak, rank: totals[n] === min ? 'least' : totals[n] === max ? 'most' : null }
+  })
+}
+export const mostCommon = (rows: DistRow[]) => rows.reduce((a, b) => (b.actual > a.actual ? b : a))

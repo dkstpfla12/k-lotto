@@ -4,7 +4,7 @@
 
 - 배포: GitHub Pages (main 브랜치 push 시 GitHub Actions로 자동 배포)
 - 기술: Vite + React + TypeScript, HashRouter, Recharts, papaparse
-- 디자인: KRDS(대한민국 디지털 정부 디자인 시스템) 디자인 토큰 · Pretendard GOV 서체(`krds-uiux` 패키지). 공식 배너·정부 상징·기본 테마는 사용하지 않습니다.
+- 디자인: 자체 디자인 토큰(CSS 변수, 라이트·다크) · Pretendard 서체(`pretendard` 패키지, dynamic subset)
 
 ## 개발
 
@@ -20,7 +20,7 @@ npm run build      # dist/
 | 경로 | 내용 |
 |---|---|
 | `src/data/` | CSV 주소·파서·로더(세션 캐시)·계산 함수(`calc.ts`) |
-| `src/components/` | 공통 레이아웃(상단 메뉴·시세 띠·푸터), UI 부품, 차트 |
+| `src/components/` | 공통 레이아웃(상단 메뉴·테마 전환·푸터), UI 부품, 차트 |
 | `src/pages/` | 홈, 회차별 합계, 번호별 빈도, 미출현 분석, 패턴 분석, 내 번호 분석, 내 번호 추천, 회차별 조회 |
 | `src/data/pick.ts` | 내 번호 추천: 조건 검증·조합 생성 (crypto 난수, 최대 10,000회 시도). 어떤 조건이든 당첨 확률은 같습니다 |
 | `tests/` | 계산 검증 테스트와 고정 데이터 |

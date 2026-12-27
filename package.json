@@ -9,11 +9,12 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "shots": "node tests/shots.mjs"
+    "shots": "node tests/shots.mjs",
+    "keys": "node tests/keys.mjs"
   },
   "dependencies": {
-    "krds-uiux": "^1.1.0",
     "papaparse": "^5.7.0",
+    "pretendard": "^1.3.9",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.4",

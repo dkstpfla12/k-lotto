@@ -1,37 +1,35 @@
-import { Bar, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import type { HistBin } from '../../data/calc'
+import ChartTip from './ChartTip'
 
-/** 합계 분포: 10 단위 실제 회차 수(막대) + 이론 정규분포(선). 정상 범위 구간(108~168 포함 구간)은 남색, 그 외 회색 */
+/** 합계 분포: 10 단위 실제 회차 수(막대) + 이론 정규분포(선). 정상 범위 구간은 잉크색 */
 export default function SumHist({ bins, label }: { bins: HistBin[]; label: string }) {
-  const data = bins.map((b) => ({ ...b, mid: b.lo + 5, name: `${b.lo}~${b.hi}` }))
   return (
     <div className="chart" role="img" aria-label={label}>
-      <ResponsiveContainer width="100%" height={280}>
-        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }} barCategoryGap="12%">
-          <XAxis
-            dataKey="lo"
-            ticks={[40, 80, 120, 160, 200, 240].filter((t) => t < 240)}
-            tickFormatter={(v: number) => String(v)}
-            tick={{ fontSize: 13, fill: '#4a5361' }}
-            axisLine={{ stroke: '#c9d0db' }}
-            tickLine={false}
-            interval={0}
-          />
-          <YAxis tick={{ fontSize: 13, fill: '#4a5361' }} axisLine={false} tickLine={false} allowDecimals={false} />
+      <ResponsiveContainer width="100%" height={260}>
+        <ComposedChart data={bins} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap="10%" accessibilityLayer={false}>
+          <XAxis dataKey="lo" ticks={[60, 100, 140, 180, 220]} tick={{ fontSize: 12, fill: 'var(--ink-4)' }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} interval={0} />
           <Tooltip
-            formatter={(v, name) => [typeof v === 'number' ? (name === 'theory' ? v.toFixed(1) : String(v)) + '회' : String(v), name === 'theory' ? '이론' : '실제']}
-            labelFormatter={(_l, p) => {
-              const d = p?.[0]?.payload as { name: string } | undefined
-              return d ? `합계 ${d.name}` : ''
+            cursor={{ fill: 'var(--fill)' }}
+            isAnimationActive={false}
+            content={({ active, payload }) => {
+              const b = payload?.[0]?.payload as HistBin | undefined
+              if (!active || !b) return null
+              return (
+                <ChartTip title={`합계 ${b.lo}~${b.hi}`}>
+                  실제 {b.count}회
+                  <br />
+                  이론 {b.theory.toFixed(1)}회
+                </ChartTip>
+              )
             }}
-            contentStyle={{ fontSize: 13, borderRadius: 8, borderColor: '#e3e7ee' }}
           />
-          <Bar dataKey="count" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-            {data.map((d) => (
-              <Cell key={d.lo} fill={d.lo >= 110 && d.lo < 170 ? '#13203b' : '#8e9bb3'} />
+          <Bar dataKey="count" radius={3} isAnimationActive={false}>
+            {bins.map((b) => (
+              <Cell key={b.lo} fill={b.lo >= 110 && b.lo < 170 ? 'var(--ink)' : 'var(--bar-soft)'} />
             ))}
           </Bar>
-          <Line type="monotone" dataKey="theory" stroke="#d42f2c" strokeWidth={2} dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="theory" stroke="var(--up)" strokeWidth={1.5} dot={false} activeDot={false} isAnimationActive={false} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

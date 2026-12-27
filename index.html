@@ -5,7 +5,19 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="로또 6/45 전 회차 통계: 번호 합계 정상 범위, 번호 빈도, 미출현, 패턴, 내 번호 과거 확인, 회차 조회. 과거 통계일 뿐 다음 회차와는 무관합니다." />
-    <meta name="theme-color" content="#13203b" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // 첫 렌더 전에 테마를 정해 깜빡임을 막는다 (WEB_SPEC 9.7). 저장소가 막혀 있어도 동작한다.
+      ;(function () {
+        var t = null
+        try {
+          t = localStorage.getItem('klotto-theme')
+        } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+        document.querySelector('meta[name="theme-color"]').content = t === 'dark' ? '#16181d' : '#ffffff'
+      })()
+    </script>
     <title>K 로또 통계</title>
   </head>
   <body>

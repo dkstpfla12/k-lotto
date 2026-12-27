@@ -1,94 +1,86 @@
 import { Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { BAND1, BAND2, SUM_MEAN } from '../../data/calc'
+import { BAND1, BAND2, sumBand, SUM_MEAN } from '../../data/calc'
 import type { DrawStats } from '../../data/types'
+import ChartTip from './ChartTip'
 
-const TICK = { fontSize: 13, fill: '#4a5361' }
+const TICK = { fontSize: 12, fill: 'var(--ink-4)' }
+const BAND_TEXT = { in: '정상 범위 안', wide: '넓은 범위 안', out: '범위 밖' }
 
-/** 차트 아래 범례: 구간 값은 차트 안 라벨 대신 여기서만 표시한다 */
-export function TrendLegend() {
-  return (
-    <span className="legend">
-      <span>
-        <i className="sw line" style={{ background: '#13203b' }} />
-        회차별 합계
-      </span>
-      <span>
-        <i className="sw line" style={{ background: '#8b96a8', height: 0, borderTop: '2px dashed #8b96a8' }} />
-        평균 {SUM_MEAN}
-      </span>
-      <span>
-        <i className="sw" style={{ background: '#e2e9f4' }} />
-        ±1σ 정상 범위 {BAND1.lo}~{BAND1.hi}
-      </span>
-      <span>
-        <i className="sw" style={{ background: '#f1f4f9', border: '1px solid #d5dbe4' }} />
-        ±2σ {BAND2.lo}~{BAND2.hi}
-      </span>
-    </span>
-  )
+interface MarkProps {
+  cx?: number
+  cy?: number
+  text: string
+  color: string
+  r: number
+  below?: boolean
+  anchor: 'start' | 'middle' | 'end'
 }
-
-/** 최신 회차 점 + 값 라벨(점 왼쪽 빨간 상자, 시안과 동일). ReferenceDot의 shape로 직접 그린다. */
-function LastDot(props: { cx?: number; cy?: number; value?: number }) {
-  const { cx = 0, cy = 0, value } = props
-  const text = String(value ?? '')
-  const w = 18 + text.length * 9
+function Mark({ cx = 0, cy = 0, text, color, r, below, anchor }: MarkProps) {
   return (
     <g>
-      <rect x={cx - 12 - w} y={cy - 11} width={w} height={22} rx={4} fill="#d42f2c" />
-      <text x={cx - 12 - w / 2} y={cy + 5} textAnchor="middle" fontSize={14} fontWeight={700} fill="#ffffff">
+      <circle cx={cx} cy={cy} r={r} fill={color} stroke="var(--surface)" strokeWidth={2} />
+      <text className="halo" x={cx} y={below ? cy + 22 : cy - 12} textAnchor={anchor} fontSize={12} fontWeight={700} fill={color}>
         {text}
       </text>
-      <circle cx={cx} cy={cy} r={6} fill="#d42f2c" stroke="#ffffff" strokeWidth={2} />
     </g>
   )
 }
 
-/** 회차별 합계 추이 + ±1σ/±2σ 밴드 + 평균 점선 + 최신 회차 강조 (시안 Main/Sum의 SVG를 Recharts로) */
-export default function SumTrend({ stats, height = 300, label }: { stats: DrawStats[]; height?: number; label: string }) {
-  if (stats.length === 0) return null
-  const first = stats[0].draw_no
-  const last = stats[stats.length - 1].draw_no
-  const lastSum = stats[stats.length - 1].sum
+/** 회차별 합계 추이: 정상·넓은 범위 띠, 평균 점선, 기간 내 최고·최저와 최신 회차 주석 */
+export default function SumTrend({ stats, label }: { stats: DrawStats[]; label: string }) {
   const n = stats.length
-  const ticks = n <= 5 ? stats.map((s) => s.draw_no) : [0, 0.25, 0.5, 0.75, 1].map((f) => stats[Math.round(f * (n - 1))].draw_no)
-  const yMin = Math.min(40, ...stats.map((s) => s.sum))
-  const yMax = Math.max(240, ...stats.map((s) => s.sum))
+  const first = stats[0]
+  const last = stats[n - 1]
+  const hi = stats.reduce((a, b) => (b.sum > a.sum ? b : a))
+  const lo = stats.reduce((a, b) => (b.sum < a.sum ? b : a))
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => stats[Math.round(f * (n - 1))].draw_no)
+  const yMin = Math.min(60, Math.floor(lo.sum / 20) * 20 - 20)
+  const yMax = Math.max(240, Math.ceil(hi.sum / 20) * 20 + 20)
+  const anchor = (s: DrawStats) => {
+    const f = (s.draw_no - first.draw_no) / Math.max(1, last.draw_no - first.draw_no)
+    return f < 0.08 ? 'start' : f > 0.92 ? 'end' : 'middle'
+  }
+  const mark = (s: DrawStats, color: string, r: number, below: boolean) => (
+    <ReferenceDot
+      x={s.draw_no}
+      y={s.sum}
+      shape={(p: { cx?: number; cy?: number }) => <Mark cx={p.cx} cy={p.cy} text={`${s.sum} · ${s.draw_no}회`} color={color} r={r} below={below} anchor={anchor(s)} />}
+    />
+  )
   return (
-    <div className="chart" role="img" aria-label={label}>
-      <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={stats} margin={{ top: 12, right: 12, bottom: 0, left: -8 }}>
-          <ReferenceArea y1={BAND2.lo} y2={BAND2.hi} fill="#f1f4f9" fillOpacity={1} ifOverflow="visible" />
-          <ReferenceArea y1={BAND1.lo} y2={BAND1.hi} fill="#e2e9f4" fillOpacity={1} ifOverflow="visible" />
-          <ReferenceLine
-            y={SUM_MEAN}
-            stroke="#8b96a8"
-            strokeDasharray="3 4"
-            label={{ value: `평균 ${SUM_MEAN}`, position: 'left', fontSize: 13, fill: '#4a5361', offset: 4 }}
-          />
-          <XAxis
-            dataKey="draw_no"
-            type="number"
-            domain={[first, last]}
-            ticks={ticks}
-            tickFormatter={(v: number) => `${v}회`}
-            tick={TICK}
-            axisLine={false}
-            tickLine={false}
-            interval={0}
-            height={28}
-          />
-          <YAxis domain={[yMin, yMax]} ticks={[80, 120, 160, 200]} tick={TICK} axisLine={false} tickLine={false} width={64} />
+    <div className="chart" role="img" aria-label={`${label}. 최고 ${hi.sum}(${hi.draw_no}회), 최저 ${lo.sum}(${lo.draw_no}회), 최신 ${last.sum}(${last.draw_no}회)`}>
+      <ResponsiveContainer width="100%" height={340}>
+        <LineChart data={stats} margin={{ top: 12, right: 14, bottom: 0, left: 0 }} accessibilityLayer={false}>
+          <ReferenceArea y1={BAND2.lo} y2={BAND2.hi} fill="var(--band-2)" fillOpacity={1} />
+          <ReferenceArea y1={BAND1.lo} y2={BAND1.hi} fill="var(--band-1)" fillOpacity={1} />
+          <ReferenceLine y={SUM_MEAN} stroke="var(--axis)" strokeDasharray="4 4" />
+          <XAxis dataKey="draw_no" type="number" domain={[first.draw_no, last.draw_no]} ticks={[...new Set(ticks)]} tickFormatter={(v: number) => `${v}회`} tick={TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" height={28} padding={{ left: 12, right: 12 }} />
+          <YAxis domain={[yMin, yMax]} ticks={[80, 120, 160, 200]} tick={TICK} axisLine={false} tickLine={false} width={36} />
           <Tooltip
-            formatter={(v) => [`${v}`, '합계']}
-            labelFormatter={(l, p) => {
-              const s = p?.[0]?.payload as DrawStats | undefined
-              return s ? `${s.draw_no}회 (${s.draw_date}) · ${s.sum_zone}` : `${l}회`
+            cursor={{ stroke: 'var(--axis)' }}
+            isAnimationActive={false}
+            content={({ active, payload }) => {
+              const s = payload?.[0]?.payload as DrawStats | undefined
+              if (!active || !s) return null
+              const prev = stats.find((x) => x.draw_no === s.draw_no - 1)
+              const d = prev ? s.sum - prev.sum : 0
+              return (
+                <ChartTip title={`${s.draw_no}회 · ${s.sum}`}>
+                  {prev && (
+                    <>
+                      {d === 0 ? '직전과 같음' : `직전보다 ${Math.abs(d)} ${d > 0 ? '높음' : '낮음'}`}
+                      <br />
+                    </>
+                  )}
+                  {BAND_TEXT[sumBand(s.sum)]}
+                </ChartTip>
+              )
             }}
-            contentStyle={{ fontSize: 13, borderRadius: 8, borderColor: '#e3e7ee' }}
           />
-          <Line type="linear" dataKey="sum" stroke="#13203b" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
-          <ReferenceDot x={last} y={lastSum} ifOverflow="visible" shape={(p: unknown) => <LastDot {...(p as { cx?: number; cy?: number })} value={lastSum} />} />
+          <Line type="linear" dataKey="sum" stroke="var(--ink)" strokeWidth={n > 200 ? 1 : 2} dot={n > 60 ? false : { r: 2.5, fill: 'var(--ink)', strokeWidth: 0 }} activeDot={{ r: 4, fill: 'var(--ink)' }} isAnimationActive={false} />
+          {hi !== last && mark(hi, 'var(--up)', 5, false)}
+          {lo !== last && mark(lo, 'var(--down)', 5, true)}
+          {mark(last, last === hi ? 'var(--up)' : last === lo ? 'var(--down)' : 'var(--ink)', 6, last.sum < SUM_MEAN)}
         </LineChart>
       </ResponsiveContainer>
     </div>

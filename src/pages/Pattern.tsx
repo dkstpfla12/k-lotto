@@ -1,119 +1,134 @@
 import { useData } from '../data/DataContext'
-import { carryDist, carryGe1Ratio, CONSEC_GE1_THEORY, consecDist, consecGe1Ratio, fmtInt, fmtPct, lowDist, oddDist, type DistRow } from '../data/calc'
-import { Callout, Card, usePageTitle } from '../components/ui'
+import { bandShares, carryDist, consecDist, consecGe1Ratio, consecutivePairs, fmtInt, fmtPct, hyper, lowDist, mostCommon, oddDist, type DistRow } from '../data/calc'
+import { ballColor, Bar, Card, Kpi, PageHeader, usePageTitle } from '../components/ui'
 
-const MAX = 0.5 // 막대 높이 기준 50%
-
-function Chart({ id, title, desc, badge, note, rows, unit }: { id: string; title: string; desc: string; badge: string; note: string; rows: DistRow[]; unit: string }) {
-  const hasT = rows.some((r) => r.theory !== null)
-  const h = (v: number) => `${((v / MAX) * 88).toFixed(1)}%`
+function Dist({ id, title, desc, rows, prefix, current, drawNo }: { id: string; title: string; desc: string; rows: DistRow[]; prefix: string; current: number | null; drawNo: number }) {
+  const max = Math.max(...rows.map((r) => Math.max(r.actual, r.theory ?? 0))) * 1.05
   return (
-    <Card className="gap16" aria-labelledby={id}>
-      <div className="card-head start">
-        <div className="stack" style={{ gap: 6 }}>
-          <h2 id={id} className="h2 mid-h">
-            {title}
-          </h2>
-          <p className="sub">{desc}</p>
-        </div>
-        <span className="badge navy">{badge}</span>
-      </div>
-      <div className="hbars" role="img" aria-label={`${title}: ${rows.map((r) => `${r.k}${unit} 실제 ${fmtPct(r.actual)}${r.theory !== null ? ` 이론 ${fmtPct(r.theory)}` : ''}`).join(', ')}`}>
+    <Card id={id} title={title} desc={desc}>
+      <ul className="dist">
         {rows.map((r) => (
-          <div className="cat" key={r.k}>
-            <div className={`stk ${hasT ? '' : 'solo'}`}>
-              <span className="v">{(r.actual * 100).toFixed(1)}</span>
-              <div className="bar" style={{ height: h(r.actual) }} />
-            </div>
-            {r.theory !== null && (
-              <div className="stk">
-                <span className="v t">{(r.theory * 100).toFixed(1)}</span>
-                <div className="bar t" style={{ height: h(r.theory) }} />
-              </div>
-            )}
-          </div>
+          <li key={r.k} className={r.k === current ? 'now' : ''}>
+            <span>
+              {prefix} {r.k}
+              {r.k === current && <span className="sr-only"> (이번 회차)</span>}
+            </span>
+            <span className="pair" aria-hidden="true">
+              <i style={{ width: `${(r.actual / max) * 100}%` }} />
+              <i style={{ width: `${((r.theory ?? 0) / max) * 100}%` }} />
+            </span>
+            <span className="val">
+              <b>{fmtPct(r.actual)}</b> / {fmtPct(r.theory ?? 0)}
+            </span>
+          </li>
         ))}
+      </ul>
+      <div className="legend line-top">
+        <span>
+          <i className="sw pill" />
+          실제
+        </span>
+        <span>
+          <i className="sw pill soft" />
+          이론
+        </span>
+        <span className="end">굵은 글씨: {drawNo}회 결과</span>
       </div>
-      <div className="hlabels" aria-hidden="true">
-        {rows.map((r) => (
-          <span key={r.k}>{r.k}</span>
-        ))}
-      </div>
-      <p className="small">{note}</p>
     </Card>
   )
 }
 
 export default function Pattern() {
   usePageTitle('패턴 분석')
-  const { stats } = useData()
+  const { draws, stats, status } = useData()
   const N = stats.length
+  const draw = draws[N - 1]
+  const st = stats[N - 1]
   const odd = oddDist(stats)
-  const low = lowDist(stats)
-  const carry = carryDist(stats)
+  const oddMode = mostCommon(odd)
+  const pairs = consecutivePairs(draw.nums)
   const cons = consecDist(stats)
-  const mode = (rows: DistRow[]) => rows.reduce((a, b) => (b.actual > a.actual ? b : a))
-  const oddMode = mode(odd)
-  const lowMode = mode(low)
-  const odd24 = odd.filter((r) => r.k >= 2 && r.k <= 4).reduce((a, r) => a + r.actual, 0)
+  const ge1 = consecGe1Ratio(stats)
+  const shares = bandShares(status, N)
+  const carry0 = hyper(0, 6)
 
   return (
     <>
-      <div className="title-row">
-        <div className="stack gap16 grow">
-          <h1 className="title">패턴 분석</h1>
-          <Callout lead="당첨번호의 구성 패턴을 실제 비율과 이론 확률로 비교합니다.">이론 확률은 1~45에서 6개를 무작위로 뽑을 때의 값입니다.</Callout>
-        </div>
-        <div className="legend md">
-          <span>
-            <i className="sw lg" style={{ background: '#13203b' }} />
-            실제 ({fmtInt(N)}회)
-          </span>
-          <span>
-            <i className="sw lg" style={{ background: '#b9c3d3' }} />
-            이론 확률
-          </span>
-        </div>
+      <PageHeader title="패턴 분석" lead="홀짝, 높고 낮음, 연속번호가 어떻게 섞여 나왔는지 봅니다.">
+        <br />
+        실제 비율이 이론값과 거의 같다면, 추첨이 무작위답게 이뤄지고 있다는 뜻입니다.
+      </PageHeader>
+
+      <div className="kpis">
+        <Kpi label="이번 회차 홀 : 짝" value={`${st.odd_cnt} : ${st.even_cnt}`} note={`가장 흔한 조합은 ${oddMode.k}\u00a0:\u00a0${6 - oddMode.k} (${fmtPct(oddMode.actual)})`} />
+        <Kpi label="이번 회차 저 : 고" value={`${st.low_cnt} : ${st.high_cnt}`} note="저번호 1~22 · 고번호 23~45" />
+        <Kpi label="이번 회차 연속번호" value={pairs.length ? `${pairs.length}쌍` : '없음'} note={pairs.map((p) => p.join(' · ')).join(', ') || '붙은 번호가 없습니다'} />
+        <Kpi label="이번 회차 번호대" value={[st.band_01_10, st.band_11_20, st.band_21_30, st.band_31_40, st.band_41_45].join(' · ')} note="1~10 · 11~20 · 21~30 · 31~40 · 41~45" />
       </div>
 
-      <div className="grid2">
-        <Chart
-          id="h-odd"
-          title="홀수 개수"
-          desc="1~45 중 홀수는 23개"
-          badge={`최빈 ${oddMode.k}개 · ${fmtPct(oddMode.actual)}`}
-          note={`홀수 2~4개인 회차가 ${fmtPct(odd24)}입니다. 이론값과 거의 같습니다.`}
-          rows={odd}
-          unit="개"
-        />
-        <Chart
-          id="h-low"
-          title="저번호(1~22) 개수"
-          desc="1~22는 22개, 23~45는 23개"
-          badge={`최빈 ${lowMode.k}개 · ${fmtPct(lowMode.actual)}`}
-          note="저번호와 고번호가 3 : 3으로 나뉘는 경우가 가장 흔합니다."
-          rows={low}
-          unit="개"
-        />
-        <Chart
-          id="h-carry"
-          title="이월수"
-          desc="직전 회차 당첨번호가 다시 나온 개수"
-          badge={`1개 이상 · ${fmtPct(carryGe1Ratio(stats))}`}
-          note={`직전 회차 번호가 1개 이상 다시 나오는 회차가 ${carryGe1Ratio(stats) > 0.5 ? '과반' : '절반 미만'}입니다. 이론값은 약 ${fmtPct(1 - carry[0].theory!)}입니다.`}
-          rows={carry}
-          unit="개"
-        />
-        <Chart
-          id="h-cons"
-          title="연속번호 쌍 수"
-          desc="예: 12 · 13 이면 1쌍, 12 · 13 · 14 이면 2쌍"
-          badge={`1쌍 이상 · ${fmtPct(consecGe1Ratio(stats))}`}
-          note={`연속번호가 하나라도 있는 회차가 ${consecGe1Ratio(stats) > 0.5 ? '절반이 넘습니다' : '절반에 못 미칩니다'}. 이론값은 약 ${fmtPct(CONSEC_GE1_THEORY)}입니다.`}
-          rows={cons}
-          unit="쌍"
-        />
+      <div className="g11">
+        <Dist id="odd-title" title="홀수 개수별 비율" desc={`6개 중 홀수가 몇 개였는지 셉니다. ${oddMode.k}개가 가장 흔합니다.`} rows={odd} prefix="홀" current={st.odd_cnt} drawNo={draw.draw_no} />
+        <Dist id="low-title" title="저번호 개수별 비율" desc="6개 중 1~22 번호가 몇 개였는지 셉니다." rows={lowDist(stats)} prefix="저" current={st.low_cnt} drawNo={draw.draw_no} />
       </div>
+
+      <div className="g11">
+        <Card id="cons-title" title={`${ge1 > 0.5 ? '절반 이상' : '절반 가까이'}(${fmtPct(ge1)})는 연속번호가 섞여 나옵니다`} desc="9 · 10처럼 붙은 번호 쌍의 개수입니다.">
+          <div className="stack-bar" aria-hidden="true">
+            {cons.map((c) => (
+              <span key={c.k} className={`c${c.k}`} style={{ width: `${c.actual * 100}%` }}>
+                {c.actual >= 0.08 && (
+                  <>
+                    {c.k ? `${c.k}쌍` : '없음'}
+                    {c.actual >= 0.15 && <span className="wide-only">&nbsp;{fmtPct(c.actual)}</span>}
+                  </>
+                )}
+              </span>
+            ))}
+          </div>
+          <dl className="cons-key">
+            {cons.map((c) => (
+              <div key={c.k}>
+                <dt>
+                  <i className={`c${c.k}`} aria-hidden="true" />
+                  {c.k ? `${c.k}쌍` : '없음'}
+                </dt>
+                <dd>{fmtPct(c.actual)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <Card id="band-title" title="번호대별 출현 비율" desc={`전체 출현 ${fmtInt(N * 6)}개를 번호대로 나눈 비율입니다.`}>
+          <ul className="shares">
+            {shares.map((b) => (
+              <li key={b.lo}>
+                <span>
+                  <i style={{ background: ballColor(b.lo) }} aria-hidden="true" />
+                  {b.lo}~{b.hi}
+                </span>
+                <Bar value={b.actual / 0.3} mark={b.theory / 0.3} tone="mark-red" />
+                <span className="val">
+                  <b>{fmtPct(b.actual)}</b> / 이론 {fmtPct(b.theory)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="desc">
+            빨간 눈금은 이론 비율 위치입니다.
+            <br />
+            41~45는 번호가 5개라 비율이 절반입니다.
+          </p>
+        </Card>
+      </div>
+
+      <Dist
+        id="carry-title"
+        title="직전 회차 번호가 다시 나온 개수"
+        desc={`6개 중 바로 앞 회차에도 나온 번호가 몇 개였는지 셉니다. 이론상 ${fmtPct(1 - carry0)}는 1개 이상 겹칩니다.`}
+        rows={carryDist(stats)}
+        prefix="겹침"
+        current={st.carryover_cnt}
+        drawNo={draw.draw_no}
+      />
     </>
   )
 }
