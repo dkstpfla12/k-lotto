@@ -13,10 +13,10 @@
         try {
           t = localStorage.getItem('klotto-theme')
         } catch (e) {}
-        // 블로그 글 안(iframe)에서는 글 배경에 맞춰 라이트를 기본으로 한다
+        // 블로그 안(iframe)에서는 밝은 블로그 화면과 구분되도록 다크를 기본으로 한다
         var embed = window.parent !== window
         if (embed) document.documentElement.dataset.embed = ''
-        if (t !== 'light' && t !== 'dark') t = !embed && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        if (t !== 'light' && t !== 'dark') t = embed || matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = t
         document.querySelector('meta[name="theme-color"]').content = t === 'dark' ? '#16181d' : '#ffffff'
       })()
