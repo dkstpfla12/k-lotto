@@ -18,6 +18,8 @@ export function startEmbed() {
   if (!embedded) return
   window.addEventListener('message', (e) => {
     if (e.source !== window.parent || e.data?.type !== 'klotto:host' || typeof e.data.url !== 'string') return
+    // 글이 높이를 맞춰 주고 있다는 뜻이므로 스크롤바를 숨긴다(app.css). 스크롤바 폭 때문에 높이가 모자라게 계산되는 것을 막는다
+    document.documentElement.dataset.embed = 'sized'
     // 보낸 페이지 자신의 주소만 받는다
     if (e.data.url.startsWith(`${e.origin}/`)) hostUrl = e.data.url.split('#')[0]
   })
