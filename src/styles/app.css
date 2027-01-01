@@ -1737,6 +1737,25 @@ input[type='range']:focus-visible::-moz-range-thumb {
   }
 }
 
+/* 블로그 글 폭(약 800px)에서는 메뉴 7개가 모두 보이도록 둘째 줄에 놓는다 */
+@media (min-width: 768px) and (max-width: 1279px) {
+  [data-embed] .header-in {
+    flex-wrap: wrap;
+    height: auto;
+    padding-top: 12px;
+    row-gap: 4px;
+  }
+  [data-embed] .logo {
+    margin-right: auto;
+  }
+  [data-embed] .nav {
+    order: 4;
+    flex: 0 0 100%;
+    height: 48px;
+    margin-left: -12px;
+  }
+}
+
 /* ── 768 미만: 모바일 ───────────────────────────────── */
 @media (max-width: 767px) {
   .wide-only {
