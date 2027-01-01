@@ -4,6 +4,7 @@ import { useData } from '../data/DataContext'
 import { checkMine, expectedRank, fmtDate, fmtInt, type MineHit, type Rank } from '../data/calc'
 import { cryptoRng, sample } from '../data/pick'
 import { ballColor, Balls, Card, PageHeader, usePageTitle } from '../components/ui'
+import { shareBase } from '../lib/embed'
 
 const ALL = Array.from({ length: 45 }, (_, i) => i + 1)
 const RANKS: Rank[] = [1, 2, 3, 4, 5]
@@ -89,7 +90,7 @@ export default function Mine() {
   }
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${location.origin}${location.pathname}#/mine?nums=${shown!.join(',')}`)
+      await navigator.clipboard.writeText(`${shareBase()}#/mine?nums=${shown!.join(',')}`)
       setCopied('복사됨')
     } catch {
       setCopied('복사하지 못했습니다')

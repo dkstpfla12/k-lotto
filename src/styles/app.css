@@ -163,6 +163,9 @@ small {
   display: flex;
   flex-direction: column;
 }
+[data-embed] .site {
+  min-height: 0;
+}
 .skip-link {
   position: absolute;
   left: 16px;

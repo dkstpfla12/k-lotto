@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDataState } from '../data/DataContext'
+import { notifyNav } from '../lib/embed'
 import { useTheme } from '../lib/theme'
 
 export const MENU = [
@@ -72,12 +73,15 @@ export default function Layout() {
   const [searchOpen, setSearchOpen] = useState(false)
   const nav = useRef<HTMLElement>(null)
   const loc = useLocation()
+  const lastPath = useRef(loc.pathname)
   useEffect(() => {
     setSearchOpen(false)
   }, [loc.pathname, loc.search])
   // 화면을 옮기면 맨 위에서 시작하고, 가로로 스크롤되는 메뉴는 현재 항목이 보이게 한다
   useEffect(() => {
     window.scrollTo(0, 0)
+    if (lastPath.current !== loc.pathname) notifyNav()
+    lastPath.current = loc.pathname
     const box = nav.current
     const on = box?.querySelector<HTMLElement>('.active')
     if (box) box.scrollLeft = on ? on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2 : 0
